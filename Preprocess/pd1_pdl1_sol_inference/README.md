@@ -18,8 +18,8 @@ Higher logS → more soluble.
 pd1_pdl1_sol_inference/
   README.md
   requirements.txt
-  infer_sol.py          # main CLI
-  features.py           # 2427-dim descriptor pipeline
+  infer_sol.py          # ONE script: 2427-dim features + XGBoost logS
+  features.py           # thin re-export (optional; use infer_sol.py only)
   copy_models.sh        # optional: copy weights from parent repo
   models/               # put .ubj + .pkl here when shipping standalone
   examples/example_smiles.smi
@@ -81,6 +81,12 @@ python infer_sol.py --smiles-file examples/example_smiles.smi
 
 ```bash
 python infer_sol.py --input molecules.csv --output molecules_with_sol.csv
+```
+
+**Save feature matrix (n × 2427) optional**
+
+```bash
+python infer_sol.py --smiles "CCO" --save-features my_features.npy
 ```
 
 **GPU XGBoost (optional)**
