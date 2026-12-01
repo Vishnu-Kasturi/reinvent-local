@@ -35,7 +35,18 @@ sys.path.insert(0, str(_SCRIPTS))
 
 from reinvent_gnina_backend import BatchCache, GninaProlifConfig  # noqa: E402
 
-SMILES_ALIASES = ("SMILES", "smiles", "canonical_smiles", "input_smiles")
+SMILES_ALIASES = (
+    "SMILES",
+    "smiles",
+    "canonical_smiles",
+    "input_smiles",
+    "Smiles",
+    "SMILE",
+    "Structure",
+    "structure",
+    "mol",
+    "Mol",
+)
 PIC50_ALIASES = (
     "pIC50",
     "PIC50",
@@ -149,8 +160,26 @@ def _load_booster(path: Path, device: str) -> xgb.Booster:
     return booster
 
 
+def _mol_from_smiles(smi: str):
+    mol = Chem.MolFromSmiles(str(smi).strip())
+    if mol is not None:
+        return mol
+    try:
+        mol = Chem.MolFromSmiles(str(smi).strip(), sanitize=False)
+        if mol is None:
+            return None
+        Chem.SanitizeMol(mol)
+        return mol
+    except Exception:
+        return None
+
+
 def _predict_qsar(smiles: list[str], model: xgb.Booster, scaler: Path, feature_fn) -> list[float]:
+    if not smiles:
+        return []
     features, mask = feature_fn(smiles, str(scaler))
+    if features.shape[0] == 0:
+        return [np.nan] * len(smiles)
     preds = model.predict(xgb.DMatrix(features, nthread=-1))
     return [
         round(float(preds[i]), 4) if mask[i] and np.isfinite(preds[i]) else np.nan
@@ -192,6 +221,7 @@ def score_table(
     calc_dock: bool,
     calc_tyr: bool,
     device: str,
+    smiles_col: str | None = None,
 ) -> tuple[pd.DataFrame, dict]:
     from reinvent_plugins.components.nophyschem_features import (
         compute_features as compute_pic50_features,
@@ -200,15 +230,39 @@ def score_table(
         compute_features as compute_sol_features,
     )
 
-    smi_col = _find_smiles_col(df_in)
+    if smiles_col:
+        if smiles_col not in df_in.columns:
+            lower = {str(c).lower(): c for c in df_in.columns}
+            smi_col = lower.get(smiles_col.lower(), smiles_col)
+            if smi_col not in df_in.columns:
+                raise SystemExit(f"Column {smiles_col!r} not in: {list(df_in.columns)}")
+        else:
+            smi_col = smiles_col
+    else:
+        smi_col = _find_smiles_col(df_in)
+    n_in = len(df_in)
     work = df_in.copy()
     work["SMILES"] = work[smi_col].astype(str).str.strip()
     work = work[work["SMILES"].str.len() > 0]
     work = work[work["SMILES"].str.lower() != "nan"]
-    work["mol"] = work["SMILES"].apply(Chem.MolFromSmiles)
+    raw_smiles = work["SMILES"].tolist()
+    work["mol"] = work["SMILES"].apply(_mol_from_smiles)
+    n_before_mol = len(work)
+    invalid = work[work["mol"].isna()]
     work = work[work["mol"].notna()].copy()
-    work["MW"] = work["mol"].apply(Descriptors.MolWt)
     smiles_list = work["SMILES"].tolist()
+
+    print(f"Rows: {n_in} loaded, {n_before_mol} non-empty SMILES, {len(work)} RDKit-valid")
+    if invalid.shape[0]:
+        sample = invalid["SMILES"].head(5).tolist()
+        print(f"  First invalid SMILES ({invalid.shape[0]} total): {sample}")
+
+    if work.empty:
+        raise SystemExit(
+            f"No valid RDKit SMILES (column {smi_col!r}, {n_in} input rows). "
+            "Pick --smiles-col or fix structures."
+        )
+    work["MW"] = work["mol"].apply(Descriptors.MolWt)
 
     log: dict[str, str] = {}
 
@@ -278,6 +332,7 @@ def main() -> None:
     )
     p.add_argument("--input", type=Path, default=None)
     p.add_argument("--output", type=Path, default=None)
+    p.add_argument("--smiles-col", type=str, default=None, help="Force SMILES column name")
     p.add_argument("--device", default=XGB_DEVICE)
 
     g = p.add_mutually_exclusive_group()
@@ -336,6 +391,7 @@ def main() -> None:
         calc_dock=calc_dock,
         calc_tyr=calc_tyr,
         device=args.device,
+        smiles_col=args.smiles_col,
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     scored.to_csv(out, index=False)
