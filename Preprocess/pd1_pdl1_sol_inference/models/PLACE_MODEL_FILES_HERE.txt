@@ -1,0 +1,8 @@
+Copy into this folder:
+  pd1_pdl1_sol_final_acc_model.ubj
+  pd1_pdl1_sol_final_acc_scaler.pkl
+
+From the full repo:
+  Preprocess/final_acc/
+
+Or run from repo root without copying — infer_sol.py auto-finds ../final_acc/

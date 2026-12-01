@@ -1,0 +1,16 @@
+# PD1-PDL1 solubility inference (infer_sol.py only)
+# Python 3.9–3.11 recommended
+#
+# Install:
+#   pip install -r requirements.txt
+#
+# RDKit on Linux is often easier via conda:
+#   conda install -c conda-forge rdkit
+#   pip install numpy pandas scikit-learn xgboost openpyxl
+
+numpy>=1.23,<3
+pandas>=1.5,<3
+scikit-learn>=1.2,<2
+xgboost>=2.0,<4
+rdkit>=2023.3.1
+openpyxl>=3.1.0

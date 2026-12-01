@@ -118,6 +118,10 @@ def compute_features(smiles_list: list[str], scaler_path: str):
     X : np.ndarray, shape (n, 2427)
     valid_mask : list[bool]
     """
+    if not smiles_list:
+        X = np.zeros((0, EXPECTED_FEATURE_DIM), dtype=np.float32)
+        return X, []
+
     valid_mask = []
     rdkit_list, ecfp4_list, maccs_list, phys_list = [], [], [], []
 
