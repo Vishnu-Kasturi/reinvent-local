@@ -34,6 +34,17 @@ source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
+Full dependency list (`requirements.txt`):
+
+```
+numpy>=1.23,<3
+pandas>=1.5,<3
+scikit-learn>=1.2,<2
+xgboost>=2.0,<4
+rdkit>=2023.3.1
+openpyxl>=3.1.0
+```
+
 Conda alternative:
 
 ```bash
